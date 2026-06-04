@@ -1,0 +1,299 @@
+# =============================================
+# 仕訳ルール設定
+# =============================================
+# ルールは priority が高い順に評価され、最初にマッチしたルールが適用されます。
+#
+# 各ルールのフィールド:
+#   name            : ルール名（ログ表示用）
+#   keywords        : 摘要に含まれるキーワード（いずれか1つが一致すればOK）
+#   amount_min      : 金額下限（省略可）
+#   amount_max      : 金額上限（省略可）
+#   transaction_type: "expense"=支出, "income"=収入, 省略=両方
+#   debit_account   : 借方勘定科目名
+#   credit_account  : 貸方勘定科目名
+#   tax             : 税区分名（デフォルト: 課税仕入10%）
+#   memo_template   : 摘要テンプレート（{description}, {amount}, {date} が使える）
+#   partner         : 取引先名（省略可）
+#   priority        : 優先度（数値が大きいほど先に評価）
+# =============================================
+
+rules:
+
+  # =========================================
+  # 除外ルール（自動仕訳しない → 手動確認）
+  # exclude: true のルールは仕訳登録せず [除外] として一覧表示
+  # priority を最大にして先に評価する
+  # =========================================
+
+  - name: 借入金返済（除外）
+    keywords: ["公庫", "コウコ", "国金", "コクキン", "政策金融", "セイサクキンユウ",
+               "ニツポンセイサク", "融資", "借入", "ローン返済", "信金", "シンキン",
+               "信用金庫", "シンヨウキンコ"]
+    transaction_type: expense
+    exclude: true
+    exclude_reason: "借入金返済は手動で借方:借入金/貸方:普通預金を設定してください"
+    debit_account: ""
+    credit_account: ""
+    priority: 200
+
+  - name: 社会保険・年金（除外）
+    keywords: ["社会保険", "健康保険", "厚生年金", "年金", "雇用保険", "労働保険"]
+    transaction_type: expense
+    exclude: true
+    exclude_reason: "社会保険料は会社負担・個人負担の按分が必要なため手動確認"
+    debit_account: ""
+    credit_account: ""
+    priority: 200
+
+  - name: 税金納付（除外）
+    keywords: ["源泉税", "源泉所得税", "消費税", "法人税", "住民税", "都民税", "県民税",
+               "市民税", "固定資産税", "印紙税"]
+    transaction_type: expense
+    exclude: true
+    exclude_reason: "税金は税区分・期間に応じた仕訳が必要なため手動確認"
+    debit_account: ""
+    credit_account: ""
+    priority: 200
+
+  - name: 内容不明デビット（除外）
+    keywords: ["デビット", "DEBIT"]
+    exclude: true
+    exclude_reason: "内容不明のデビット取引は店名が不明なため手動確認"
+    debit_account: ""
+    credit_account: ""
+    priority: 200
+
+  - name: ATM出金（除外）
+    keywords: ["ATM出金", "現金引出", "出金"]
+    transaction_type: expense
+    exclude: true
+    exclude_reason: "ATM出金は現金出納帳と照合して手動処理"
+    debit_account: ""
+    credit_account: ""
+    priority: 200
+
+  # =========================================
+  # ネット銀行（振込・手数料）
+  # =========================================
+
+  - name: 振込手数料
+    keywords: ["振込手数料", "ATM手数料", "時間外手数料"]
+    transaction_type: expense
+    debit_account: 支払手数料
+    credit_account: 普通預金
+    tax: 課税仕入10%
+    memo_template: "{description}"
+    priority: 90
+
+  - name: 給与支払
+    keywords: ["給与", "給料", "賞与"]
+    transaction_type: expense
+    debit_account: 給料賃金
+    credit_account: 普通預金
+    tax: 不課税
+    memo_template: "給与支払 {date}"
+    priority: 85
+
+  - name: 社会保険料
+    keywords: ["社会保険", "健康保険", "厚生年金", "雇用保険"]
+    transaction_type: expense
+    debit_account: 法定福利費
+    credit_account: 普通預金
+    tax: 不課税
+    memo_template: "{description}"
+    priority: 85
+
+  - name: 法人税等
+    keywords: ["法人税", "消費税", "都道府県民税", "市民税"]
+    transaction_type: expense
+    debit_account: 租税公課
+    credit_account: 普通預金
+    tax: 不課税
+    memo_template: "{description}"
+    priority: 85
+
+  - name: 売上入金
+    keywords: ["振込入金", "売上", "入金"]
+    transaction_type: income
+    debit_account: 普通預金
+    credit_account: 売掛金
+    tax: 課税売上10%
+    memo_template: "{description}"
+    priority: 80
+
+  # =========================================
+  # クレジットカード（法人・個人立替）
+  # =========================================
+
+  - name: 交通費（新幹線・電車）
+    keywords: ["JR", "新幹線", "在来線", "SUICA", "Suica", "PASMO", "Pasmo",
+               "東急", "メトロ", "東京メトロ", "阪急", "近鉄", "南海"]
+    transaction_type: expense
+    debit_account: 旅費交通費
+    credit_account: 未払金
+    tax: 課税仕入10%
+    memo_template: "交通費 {description}"
+    priority: 70
+
+  - name: 航空運賃
+    keywords: ["ANA", "JAL", "スカイマーク", "ピーチ", "ジェットスター"]
+    transaction_type: expense
+    debit_account: 旅費交通費
+    credit_account: 未払金
+    tax: 課税仕入10%
+    memo_template: "航空運賃 {description}"
+    priority: 70
+
+  - name: タクシー
+    keywords: ["タクシー", "TAXI", "Uber", "GO タクシー"]
+    transaction_type: expense
+    debit_account: 旅費交通費
+    credit_account: 未払金
+    tax: 課税仕入10%
+    memo_template: "タクシー代 {description}"
+    priority: 70
+
+  - name: 宿泊費
+    keywords: ["ホテル", "旅館", "HOTEL", "東横イン", "アパホテル", "ドーミーイン",
+               "リッチモンド", "ヴィラ", "宿泊"]
+    transaction_type: expense
+    debit_account: 旅費交通費
+    credit_account: 未払金
+    tax: 課税仕入10%
+    memo_template: "宿泊費 {description}"
+    priority: 70
+
+  - name: 会議費（飲食）
+    keywords: ["レストラン", "食堂", "居酒屋", "カフェ", "Starbucks", "スターバックス",
+               "ドトール", "タリーズ", "サイゼリヤ", "ガスト", "すき家", "吉野家",
+               "マクドナルド", "McDonald"]
+    transaction_type: expense
+    debit_account: 会議費
+    credit_account: 未払金
+    tax: 課税仕入10%
+    memo_template: "会議費 {description}"
+    priority: 60
+
+  - name: 接待交際費
+    keywords: ["接待", "懇親会", "歓迎会", "送別会", "忘年会", "新年会"]
+    transaction_type: expense
+    debit_account: 接待交際費
+    credit_account: 未払金
+    tax: 課税仕入10%
+    memo_template: "接待 {description}"
+    priority: 65
+
+  - name: 事務用品
+    keywords: ["コクヨ", "ASKUL", "アスクル", "Amazon Business", "モノタロウ",
+               "文房具", "コピー用紙", "トナー"]
+    transaction_type: expense
+    debit_account: 備品・消耗品費
+    credit_account: 未払金
+    tax: 課税仕入10%
+    memo_template: "事務用品 {description}"
+    priority: 65
+
+  - name: 書籍・新聞
+    keywords: ["Amazon", "楽天ブックス", "紀伊国屋", "丸善", "ジュンク堂",
+               "本", "書籍", "雑誌", "日経", "新聞"]
+    transaction_type: expense
+    debit_account: 新聞図書費
+    credit_account: 未払金
+    tax: 課税仕入10%
+    memo_template: "書籍 {description}"
+    priority: 60
+
+  - name: 通信費（携帯・インターネット）
+    keywords: ["NTT", "DOCOMO", "ドコモ", "SoftBank", "ソフトバンク", "au",
+               "楽天モバイル", "IIJ", "OCN", "フレッツ", "光コラボ"]
+    transaction_type: expense
+    debit_account: 通信費
+    credit_account: 未払金
+    tax: 課税仕入10%
+    memo_template: "通信費 {description}"
+    priority: 70
+
+  - name: クラウドサービス（AWS・Google等）
+    keywords: ["Amazon Web Services", "AWS", "Google Cloud", "Azure",
+               "Microsoft 365", "Slack", "Zoom", "Notion", "GitHub",
+               "Heroku", "Vercel", "Cloudflare", "Twilio", "TWILIO",
+               "SendGrid", "SENDGRID"]
+    transaction_type: expense
+    debit_account: 通信費
+    credit_account: 未払金
+    tax: 課税仕入10%
+    memo_template: "クラウドサービス {description}"
+    priority: 75
+
+  - name: ソフトウェア・ライセンス
+    keywords: ["Adobe", "Figma", "JetBrains", "Sketch", "Canva", "ChatGPT",
+               "OpenAI", "Anthropic", "ライセンス"]
+    transaction_type: expense
+    debit_account: 備品・消耗品費
+    credit_account: 未払金
+    tax: 課税仕入10%
+    memo_template: "ソフトウェア {description}"
+    priority: 75
+
+  - name: 広告宣伝費（Google広告・Meta広告等）
+    keywords: ["Google Ads", "Facebook", "Meta", "Twitter", "Yahoo!広告",
+               "LINE広告", "Instagram", "広告"]
+    transaction_type: expense
+    debit_account: 広告宣伝費
+    credit_account: 未払金
+    tax: 課税仕入10%
+    memo_template: "広告費 {description}"
+    priority: 75
+
+  - name: 水道光熱費
+    keywords: ["東京電力", "関西電力", "中部電力", "九州電力", "東北電力",
+               "電気", "ガス", "水道", "東京ガス", "大阪ガス"]
+    transaction_type: expense
+    debit_account: 水道光熱費
+    credit_account: 未払金
+    tax: 課税仕入10%
+    memo_template: "{description}"
+    priority: 80
+
+  - name: 地代家賃
+    keywords: ["家賃", "地代", "賃料", "共益費", "管理費"]
+    transaction_type: expense
+    debit_account: 地代家賃
+    credit_account: 未払金
+    tax: 非課税
+    memo_template: "家賃 {date}"
+    priority: 85
+
+  # =========================================
+  # カード引き落とし（未払金の決済）
+  # =========================================
+
+  - name: クレジットカード引き落とし
+    keywords: ["クレジット引き落とし", "カード引き落とし", "CARD", "三井住友", "楽天カード",
+               "DF.マネフオ", "DF.MF", "SMBC(カ)", "ネツトプロテ", "ネットプロテ",
+               "UFJカード", "JCB", "VISA", "Mastercard"]
+    transaction_type: expense
+    debit_account: 未払金
+    credit_account: 普通預金
+    tax: 不課税
+    memo_template: "カード引き落とし {description}"
+    priority: 95
+
+  - name: 受取利息
+    keywords: ["利息", "利子", "普通預金 利息", "定期預金 利息"]
+    transaction_type: income
+    debit_account: 普通預金
+    credit_account: 受取利息
+    tax: 非課税
+    memo_template: "受取利息 {description}"
+    priority: 90
+
+  - name: 外注費（振込）
+    keywords: ["振込"]
+    transaction_type: expense
+    exclude_if_salary: true
+    debit_account: 業務委託料
+    credit_account: 普通預金
+    tax: 不課税
+    memo_template: "外注費 {description}"
+    priority: 20

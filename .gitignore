@@ -1,0 +1,19 @@
+# 認証情報・機密ファイル
+config/settings.yaml
+data/session.json
+data/token.json
+data/register_api.json
+
+# 明細データ（個人情報含む）
+data/unmatched.csv
+data/csv/
+
+# デバッグ用スクリーンショット
+data/*.png
+data/*.txt
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.env

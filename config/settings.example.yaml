@@ -1,0 +1,59 @@
+# =============================================
+# マネーフォワード クラウド会計 自動仕訳 設定ファイル
+# =============================================
+# このファイルをコピーして config/settings.yaml を作成してください。
+# settings.yaml は .gitignore に含まれており、Gitには追加されません。
+#
+# cp config/settings.example.yaml config/settings.yaml
+
+# =============================================
+# Web自動化ログイン情報（Playwrightモード用）
+# 環境変数 MF_EMAIL / MF_PASSWORD でも設定可能（推奨）
+# =============================================
+web_login:
+  email: "your-email@example.com"
+  password: "your-password"
+
+api:
+  # マネーフォワード クラウドの開発者ポータルで取得
+  # https://app-portal.moneyforward.com/authorized_apps/
+  client_id: "your-client-id"
+  client_secret: "your-client-secret"
+
+# =============================================
+# 連携口座の設定
+# account_id は python main.py --list-accounts で確認
+# mode: "web" = 自動連携 / "csv" = CSVインポート
+# =============================================
+accounts:
+  - name: "【法人】銀行口座名"
+    account_id: "your-account-id"
+    mode: "web"
+    enabled: true
+
+  - name: "クレジットカード名"
+    account_id: "your-account-id"
+    mode: "web"
+    enabled: true
+
+  - name: "CSVインポート口座"
+    account_id: "your-account-id"
+    mode: "csv"
+    csv_filename_pattern: "口座名"
+    enabled: true
+
+# =============================================
+# デフォルトのCSVカラム設定
+# =============================================
+default_csv_columns:
+  encoding: "utf-8-sig"
+  date_col: "日付"
+  content_col: "摘要"
+  expense_col: "出金額"
+  income_col: "入金額"
+
+# ドライラン設定（true にすると仕訳を実際には登録しない）
+dry_run: false
+
+# 未マッチ明細のレポート出力先
+unmatched_report: "data/unmatched.csv"
