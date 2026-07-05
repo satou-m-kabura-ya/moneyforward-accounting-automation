@@ -769,6 +769,25 @@ def _fetch_all_unprocessed(
     try:
         page.goto(nav_url, timeout=30000, wait_until="networkidle")
         time.sleep(5)  # React初期化とAPI呼び出し完了を待機
+
+        # ─── 「続きを表示」ボタンをクリックして全件読み込む ───
+        # count()は即時DOMチェックのため未レンダリング時に取りこぼす。
+        # wait_for_selectorで出現を待ってから判定する。
+        more_btn_selector = 'button:has-text("続きを表示"), a:has-text("続きを表示")'
+        max_clicks = 30  # 安全のための上限
+        for _ in range(max_clicks):
+            try:
+                page.wait_for_selector(more_btn_selector, timeout=5000)
+            except Exception:
+                break  # ボタンが出現しなければ全件読み込み完了とみなす
+            more_btn = page.locator(more_btn_selector).first
+            try:
+                more_btn.scroll_into_view_if_needed()
+                more_btn.click()
+                page.wait_for_load_state("networkidle", timeout=15000)
+                time.sleep(2)  # 追加分のAPI呼び出し・再描画待機
+            except Exception:
+                break
     finally:
         page.remove_listener("response", _on_response)
 
