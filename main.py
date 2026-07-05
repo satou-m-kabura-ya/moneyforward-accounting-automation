@@ -547,26 +547,51 @@ def _do_login(page, email: str, password: str):
     print("ログイン中...")
     _save_screenshot(page, "login_01_start")
 
+    # ── ステップ0: アカウント選択画面（以前ログインしたアカウント一覧）──
+    if "account_selector" in page.url:
+        try:
+            account_link = page.get_by_text(email, exact=False).first
+            account_link.wait_for(state="visible", timeout=5000)
+            account_link.click()
+            page.wait_for_load_state("networkidle", timeout=20000)
+            _save_screenshot(page, "login_00_account_selected")
+        except Exception:
+            _save_screenshot(page, "login_error_account_selector")
+            raise RuntimeError(
+                f"アカウント選択画面で '{email}' のリンクが見つかりません。URL: {page.url}"
+            )
+
+        # 信頼済みデバイス等でパスワード再入力なしに直接ログイン後ホームへ
+        # 遷移するケースがあるため、到達済みなら以降のステップを全てスキップ
+        from urllib.parse import urlparse as _urlparse0
+        if _urlparse0(page.url).hostname == "accounting.moneyforward.com":
+            _save_screenshot(page, "login_06_success")
+            print("ログイン成功！（アカウント選択のみで完了）")
+            return
+
     # ── ステップ1: メールアドレス ──
-    try:
-        page.wait_for_selector(
-            'input[type="email"], input[name="mf_user[email]"], #email',
-            timeout=15000
-        )
-    except Exception:
-        _save_screenshot(page, "login_error_no_email_field")
-        raise RuntimeError(f"メール入力欄が見つかりません。URL: {page.url}")
+    # アカウント選択画面経由の場合、既に sign_in/password に遷移しておりメール欄は
+    # readonly で入力済みのため、このステップ自体をスキップする。
+    if "sign_in/password" not in page.url:
+        try:
+            page.wait_for_selector(
+                'input[type="email"]:not([readonly]), input[name="mf_user[email]"], #email',
+                timeout=15000
+            )
+        except Exception:
+            _save_screenshot(page, "login_error_no_email_field")
+            raise RuntimeError(f"メール入力欄が見つかりません。URL: {page.url}")
 
-    email_input = page.locator('input[type="email"]').first
-    email_input.wait_for(state="visible", timeout=15000)
-    email_input.click()
-    email_input.fill(email)
-    _save_screenshot(page, "login_02_email_filled")
+        email_input = page.locator('input[type="email"]:not([readonly])').first
+        email_input.wait_for(state="visible", timeout=15000)
+        email_input.click()
+        email_input.fill(email)
+        _save_screenshot(page, "login_02_email_filled")
 
-    email_input.press("Enter")
-    page.wait_for_timeout(1000)
-    page.wait_for_load_state("networkidle", timeout=20000)
-    _save_screenshot(page, "login_03_after_next")
+        email_input.press("Enter")
+        page.wait_for_timeout(1000)
+        page.wait_for_load_state("networkidle", timeout=20000)
+        _save_screenshot(page, "login_03_after_next")
 
     # ── ステップ2: パスワードページ ──
     try:
@@ -615,7 +640,10 @@ def _do_login(page, email: str, password: str):
             _save_screenshot(page, "login_2fa_after_submit")
 
     # ── 最終確認: accounting.moneyforward.com に到達しているか ──
-    if "accounting.moneyforward.com" not in page.url:
+    # ホスト名で判定する（redirect_uri等のクエリパラメータに文字列が
+    # 混入していると単純な文字列containsでは誤判定するため）
+    from urllib.parse import urlparse as _urlparse
+    if _urlparse(page.url).hostname != "accounting.moneyforward.com":
         # まだリダイレクトされていない場合は待機
         try:
             page.wait_for_url("https://accounting.moneyforward.com/**", timeout=30000)
